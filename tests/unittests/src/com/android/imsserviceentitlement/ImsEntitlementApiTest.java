@@ -18,6 +18,7 @@ package com.android.imsserviceentitlement;
 
 import static com.android.imsserviceentitlement.entitlement.EntitlementConfiguration.ClientBehavior.NEEDS_TO_RESET;
 import static com.android.imsserviceentitlement.entitlement.EntitlementConfiguration.ClientBehavior.VALID_DURING_VALIDITY;
+import static com.android.imsserviceentitlement.ts43.Ts43Constants.EntitlementStatus;
 import static com.android.imsserviceentitlement.ts43.Ts43Constants.EntitlementVersion.ENTITLEMENT_VERSION_TWO;
 import static com.android.libraries.entitlement.ServiceEntitlementException.ERROR_HTTP_STATUS_NOT_SUCCESS;
 
@@ -39,6 +40,7 @@ import androidx.test.runner.AndroidJUnit4;
 import com.android.imsserviceentitlement.entitlement.EntitlementConfiguration;
 import com.android.imsserviceentitlement.entitlement.EntitlementResult;
 import com.android.imsserviceentitlement.fcm.FcmTokenStore;
+import com.android.imsserviceentitlement.ts43.Ts43VowifiStatus;
 import com.android.imsserviceentitlement.utils.TelephonyUtils;
 import com.android.libraries.entitlement.ServiceEntitlement;
 import com.android.libraries.entitlement.ServiceEntitlementException;
@@ -51,6 +53,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
@@ -81,6 +84,8 @@ public class ImsEntitlementApiTest {
     private static final String FCM_TOKEN = "FCM_TOKEN";
     private static final String KEY_DEFAULT_SERVICE_ENTITLEMENT_STATUS_BOOL =
             "imsserviceentitlement.default_service_entitlement_status_bool";
+    private static final String IGNORE_ECS_ERRORS_KEY =
+            "imsserviceentitlement.ignore_ecs_errors_bool";
     private static final String RAW_XML =
             "<wap-provisioningdoc version=\"1.1\">"
                     + "  <characteristic type=\"VERS\">"
@@ -189,6 +194,7 @@ public class ImsEntitlementApiTest {
     public void setUp() {
         setImsProvisioningBool(true);
         setDefaultStatus(false);
+        setIgnoreEcsErrors(false);
         FcmTokenStore.setToken(mContext, SUB_ID, FCM_TOKEN);
         mEntitlementConfiguration.reset();
     }
@@ -203,7 +209,8 @@ public class ImsEntitlementApiTest {
         setImsProvisioningBool(false);
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)), any())).thenReturn(RAW_XML);
+                        eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)), any()))
+                .thenReturn(RAW_XML);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -214,11 +221,13 @@ public class ImsEntitlementApiTest {
     public void checkEntitlementStatus_verifyImsAppsStatus() throws Exception {
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(
-                        ServiceEntitlement.APP_VOWIFI,
-                        ServiceEntitlement.APP_VOLTE,
-                        ServiceEntitlement.APP_SMSOIP)), any())
-        ).thenReturn(MULTIPLE_APPIDS_RAW_XML);
+                        eq(
+                                ImmutableList.of(
+                                        ServiceEntitlement.APP_VOWIFI,
+                                        ServiceEntitlement.APP_VOLTE,
+                                        ServiceEntitlement.APP_SMSOIP)),
+                        any()))
+                .thenReturn(MULTIPLE_APPIDS_RAW_XML);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -231,11 +240,13 @@ public class ImsEntitlementApiTest {
     public void checkEntitlementStatus_responseWithVersZero_resetConfiguration() throws Exception {
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(
-                        ServiceEntitlement.APP_VOWIFI,
-                        ServiceEntitlement.APP_VOLTE,
-                        ServiceEntitlement.APP_SMSOIP)), any())
-        ).thenReturn(RAW_XML_NEED_TO_RESET);
+                        eq(
+                                ImmutableList.of(
+                                        ServiceEntitlement.APP_VOWIFI,
+                                        ServiceEntitlement.APP_VOLTE,
+                                        ServiceEntitlement.APP_SMSOIP)),
+                        any()))
+                .thenReturn(RAW_XML_NEED_TO_RESET);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -248,11 +259,13 @@ public class ImsEntitlementApiTest {
             throws Exception {
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(
-                        ServiceEntitlement.APP_VOWIFI,
-                        ServiceEntitlement.APP_VOLTE,
-                        ServiceEntitlement.APP_SMSOIP)), any())
-        ).thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS);
+                        eq(
+                                ImmutableList.of(
+                                        ServiceEntitlement.APP_VOWIFI,
+                                        ServiceEntitlement.APP_VOLTE,
+                                        ServiceEntitlement.APP_SMSOIP)),
+                        any()))
+                .thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -266,11 +279,13 @@ public class ImsEntitlementApiTest {
             throws Exception {
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(
-                        ServiceEntitlement.APP_VOWIFI,
-                        ServiceEntitlement.APP_VOLTE,
-                        ServiceEntitlement.APP_SMSOIP)), any())
-        ).thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON);
+                        eq(
+                                ImmutableList.of(
+                                        ServiceEntitlement.APP_VOWIFI,
+                                        ServiceEntitlement.APP_VOLTE,
+                                        ServiceEntitlement.APP_SMSOIP)),
+                        any()))
+                .thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -280,17 +295,18 @@ public class ImsEntitlementApiTest {
     }
 
     @Test
-    public void
-            checkEntitlementStatus_defaultEnabledAndResponseWithVersZero_resetConfiguration()
-                    throws Exception {
+    public void checkEntitlementStatus_defaultEnabledAndResponseWithVersZero_resetConfiguration()
+            throws Exception {
         setDefaultStatus(true);
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(
-                        ServiceEntitlement.APP_VOWIFI,
-                        ServiceEntitlement.APP_VOLTE,
-                        ServiceEntitlement.APP_SMSOIP)), any())
-        ).thenReturn(RAW_XML_NEED_TO_RESET);
+                        eq(
+                                ImmutableList.of(
+                                        ServiceEntitlement.APP_VOWIFI,
+                                        ServiceEntitlement.APP_VOLTE,
+                                        ServiceEntitlement.APP_SMSOIP)),
+                        any()))
+                .thenReturn(RAW_XML_NEED_TO_RESET);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -305,11 +321,13 @@ public class ImsEntitlementApiTest {
         setupImsEntitlementApi(mEntitlementConfiguration);
         setDefaultStatus(true);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(
-                        ServiceEntitlement.APP_VOWIFI,
-                        ServiceEntitlement.APP_VOLTE,
-                        ServiceEntitlement.APP_SMSOIP)), any())
-        ).thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS);
+                        eq(
+                                ImmutableList.of(
+                                        ServiceEntitlement.APP_VOWIFI,
+                                        ServiceEntitlement.APP_VOLTE,
+                                        ServiceEntitlement.APP_SMSOIP)),
+                        any()))
+                .thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -325,11 +343,13 @@ public class ImsEntitlementApiTest {
         setupImsEntitlementApi(mEntitlementConfiguration);
         setDefaultStatus(true);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(
-                        ServiceEntitlement.APP_VOWIFI,
-                        ServiceEntitlement.APP_VOLTE,
-                        ServiceEntitlement.APP_SMSOIP)), any())
-        ).thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON);
+                        eq(
+                                ImmutableList.of(
+                                        ServiceEntitlement.APP_VOWIFI,
+                                        ServiceEntitlement.APP_VOLTE,
+                                        ServiceEntitlement.APP_SMSOIP)),
+                        any()))
+                .thenReturn(RAW_XML_NEED_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -343,17 +363,17 @@ public class ImsEntitlementApiTest {
         setImsProvisioningBool(false);
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)),
-                any())).thenReturn(RAW_XML);
+                        eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)), any()))
+                .thenReturn(RAW_XML);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
         assertThat(mEntitlementConfiguration.getRawXml()).isEqualTo(RAW_XML);
-        assertThat(mEntitlementConfiguration.getToken().get()).isEqualTo(
-                "kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX");
+        assertThat(mEntitlementConfiguration.getToken().get())
+                .isEqualTo("kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX");
         assertThat(mEntitlementConfiguration.getTokenValidity()).isEqualTo(3600);
-        assertThat(mEntitlementConfiguration.entitlementValidation()).isEqualTo(
-                VALID_DURING_VALIDITY);
+        assertThat(mEntitlementConfiguration.entitlementValidation())
+                .isEqualTo(VALID_DURING_VALIDITY);
     }
 
     @Test
@@ -361,7 +381,8 @@ public class ImsEntitlementApiTest {
         setImsProvisioningBool(false);
         setupImsEntitlementApi(mEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)), any())).thenReturn(null);
+                        eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)), any()))
+                .thenReturn(null);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
 
@@ -377,7 +398,7 @@ public class ImsEntitlementApiTest {
         setImsProvisioningBool(false);
         setupImsEntitlementApi(mMockEntitlementConfiguration);
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)), any()))
+                        eq(ImmutableList.of(ServiceEntitlement.APP_VOWIFI)), any()))
                 .thenThrow(
                         new ServiceEntitlementException(
                                 ERROR_HTTP_STATUS_NOT_SUCCESS, 511, "Invalid connection response"));
@@ -395,15 +416,15 @@ public class ImsEntitlementApiTest {
         mEntitlementConfiguration.update(ENTITLEMENT_VERSION, RAW_XML);
         // While perform fast-authn, throws exception with code 511
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
-                authenticationRequest("kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX")))
+                        ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
+                        authenticationRequest("kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX")))
                 .thenThrow(
                         new ServiceEntitlementException(
                                 ERROR_HTTP_STATUS_NOT_SUCCESS, 511, "Invalid connection response"));
         // While perform full-authn, return the result
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
-                authenticationRequest(null)))
+                        ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
+                        authenticationRequest(null)))
                 .thenReturn(RAW_XML_NEW_TOKEN);
 
         EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
@@ -423,8 +444,8 @@ public class ImsEntitlementApiTest {
 
         // While perform fast-authn, throws exception with code 503
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
-                authenticationRequest("kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX")))
+                        ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
+                        authenticationRequest("kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX")))
                 .thenThrow(
                         new ServiceEntitlementException(
                                 ERROR_HTTP_STATUS_NOT_SUCCESS,
@@ -446,8 +467,8 @@ public class ImsEntitlementApiTest {
         mEntitlementConfiguration.update(ENTITLEMENT_VERSION, RAW_XML);
         // While perform fast-authn, throws exception with code 503
         when(mMockServiceEntitlement.queryEntitlementStatus(
-                ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
-                authenticationRequest("kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX")))
+                        ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
+                        authenticationRequest("kZYfCEpSsMr88KZVmab5UsZVzl+nWSsX")))
                 .thenThrow(
                         new ServiceEntitlementException(
                                 ERROR_HTTP_STATUS_NOT_SUCCESS,
@@ -471,6 +492,85 @@ public class ImsEntitlementApiTest {
         assertThat(result).isNull();
     }
 
+    @Test
+    public void checkEntitlementStatus_ignoreEcsErrorsTrue_exceptionOccurs_returnsDefaultEntitled()
+            throws Exception {
+        setIgnoreEcsErrors(true);
+        setupImsEntitlementApi(mEntitlementConfiguration);
+        when(mMockServiceEntitlement.queryEntitlementStatus(
+                        ArgumentMatchers.<ImmutableList<String>>any(),
+                        any(ServiceEntitlementRequest.class)))
+                .thenThrow(
+                        new ServiceEntitlementException(
+                                ERROR_HTTP_STATUS_NOT_SUCCESS, 500, "Server Error"));
+
+        EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
+
+        assertThat(result).isNotNull();
+        verifyDefaultEntitledResult(result);
+    }
+
+    @Test
+    public void checkEntitlementStatus_ignoreEcsErrorsFalse_exceptionOccurs_returnsNull()
+            throws Exception {
+        setIgnoreEcsErrors(false);
+        setupImsEntitlementApi(mEntitlementConfiguration);
+        when(mMockServiceEntitlement.queryEntitlementStatus(
+                        ArgumentMatchers.<ImmutableList<String>>any(),
+                        any(ServiceEntitlementRequest.class)))
+                .thenThrow(
+                        new ServiceEntitlementException(
+                                ERROR_HTTP_STATUS_NOT_SUCCESS, 500, "Server Error"));
+
+        EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    public void checkEntitlementStatus_ignoreEcsErrorsTrue_noException_returnsXmlResult()
+            throws Exception {
+        setIgnoreEcsErrors(true);
+        setupImsEntitlementApi(mEntitlementConfiguration);
+        when(mMockServiceEntitlement.queryEntitlementStatus(
+                        ArgumentMatchers.<ImmutableList<String>>any(),
+                        any(ServiceEntitlementRequest.class)))
+                .thenReturn(MULTIPLE_APPIDS_RAW_XML);
+
+        EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
+
+        assertThat(result).isNotNull();
+        assertThat(result.getVowifiStatus().vowifiEntitled()).isTrue();
+        assertThat(result.getVolteStatus().isActive()).isTrue();
+        assertThat(result.getSmsoveripStatus().isActive()).isTrue();
+    }
+
+    private void setIgnoreEcsErrors(boolean ignore) {
+        initializeCarrierConfig();
+        mCarrierConfig.putBoolean(IGNORE_ECS_ERRORS_KEY, ignore);
+    }
+
+    private void verifyDefaultEntitledResult(EntitlementResult result) {
+        assertThat(result.getVowifiStatus().entitlementStatus())
+                .isEqualTo(EntitlementStatus.ENABLED);
+        assertThat(result.getVowifiStatus().tcStatus())
+                .isEqualTo(Ts43VowifiStatus.TcStatus.NOT_REQUIRED);
+        assertThat(result.getVowifiStatus().addrStatus())
+                .isEqualTo(Ts43VowifiStatus.AddrStatus.NOT_REQUIRED);
+        assertThat(result.getVowifiStatus().provStatus())
+                .isEqualTo(Ts43VowifiStatus.ProvStatus.NOT_REQUIRED);
+
+        assertThat(result.getVolteStatus().entitlementStatus())
+                .isEqualTo(EntitlementStatus.ENABLED);
+        assertThat(result.getSmsoveripStatus().entitlementStatus())
+                .isEqualTo(EntitlementStatus.ENABLED);
+
+        assertThat(result.getVonrStatus().homeEntitlementStatus())
+                .isEqualTo(EntitlementStatus.INCOMPATIBLE);
+        assertThat(result.getVonrStatus().roamingEntitlementStatus())
+                .isEqualTo(EntitlementStatus.INCOMPATIBLE);
+    }
+
     private ServiceEntitlementRequest authenticationRequest(String token) {
         ServiceEntitlementRequest.Builder requestBuilder = ServiceEntitlementRequest.builder();
         if (token != null) {
@@ -483,12 +583,13 @@ public class ImsEntitlementApiTest {
     }
 
     private void setupImsEntitlementApi(EntitlementConfiguration entitlementConfiguration) {
-        mImsEntitlementApi = new ImsEntitlementApi(
-                mContext,
-                SUB_ID,
-                TelephonyUtils.isImsProvisioningRequired(mContext, SUB_ID),
-                mMockServiceEntitlement,
-                entitlementConfiguration);
+        mImsEntitlementApi =
+                new ImsEntitlementApi(
+                        mContext,
+                        SUB_ID,
+                        TelephonyUtils.isImsProvisioningRequired(mContext, SUB_ID),
+                        mMockServiceEntitlement,
+                        entitlementConfiguration);
     }
 
     private void setImsProvisioningBool(boolean provisioning) {
@@ -499,8 +600,7 @@ public class ImsEntitlementApiTest {
 
     private void setDefaultStatus(Boolean defaultStatus) {
         initializeCarrierConfig();
-        mCarrierConfig.putBoolean(
-                KEY_DEFAULT_SERVICE_ENTITLEMENT_STATUS_BOOL, defaultStatus);
+        mCarrierConfig.putBoolean(KEY_DEFAULT_SERVICE_ENTITLEMENT_STATUS_BOOL, defaultStatus);
     }
 
     private void initializeCarrierConfig() {
@@ -513,8 +613,8 @@ public class ImsEntitlementApiTest {
     }
 
     private String getDateTimeAfter(long seconds, Clock fixedClock) {
-        SimpleDateFormat dateFormat = new SimpleDateFormat(
-                "EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
+        SimpleDateFormat dateFormat =
+                new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
         dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
         return dateFormat.format(Date.from(fixedClock.instant().plusSeconds(seconds)));
     }

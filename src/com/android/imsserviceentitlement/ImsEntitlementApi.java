@@ -20,6 +20,8 @@ import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.time.temporal.ChronoUnit.SECONDS;
 
 import android.content.Context;
+import android.os.PersistableBundle;
+import android.telephony.CarrierConfigManager;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -32,6 +34,7 @@ import com.android.imsserviceentitlement.entitlement.EntitlementConfiguration.Cl
 import com.android.imsserviceentitlement.entitlement.EntitlementResult;
 import com.android.imsserviceentitlement.fcm.FcmTokenStore;
 import com.android.imsserviceentitlement.fcm.FcmUtils;
+import com.android.imsserviceentitlement.ts43.Ts43Constants.EntitlementStatus;
 import com.android.imsserviceentitlement.ts43.Ts43Constants.ResponseXmlAttributes;
 import com.android.imsserviceentitlement.ts43.Ts43SmsOverIpStatus;
 import com.android.imsserviceentitlement.ts43.Ts43VolteStatus;
@@ -55,6 +58,9 @@ import java.time.format.DateTimeParseException;
 public class ImsEntitlementApi {
     private static final String TAG = "IMSSE-ImsEntitlementApi";
 
+    private static final String IGNORE_ECS_ERRORS_KEY =
+            "imsserviceentitlement.ignore_ecs_errors_bool";
+
     private static final int RESPONSE_RETRY_AFTER = 503;
     private static final int RESPONSE_TOKEN_EXPIRED = 511;
 
@@ -64,12 +70,12 @@ public class ImsEntitlementApi {
     private final int mSubId;
     private final ServiceEntitlement mServiceEntitlement;
     private final EntitlementConfiguration mLastEntitlementConfiguration;
+    private final boolean mIgnoreEcsErrors;
 
     private int mRetryFullAuthenticationCount = AUTHENTICATION_RETRIES;
     private boolean mNeedsImsProvisioning;
 
-    @VisibleForTesting
-    static Clock sClock = Clock.systemUTC();
+    @VisibleForTesting static Clock sClock = Clock.systemUTC();
 
     public ImsEntitlementApi(Context context, int subId) {
         this.mContext = context;
@@ -81,9 +87,10 @@ public class ImsEntitlementApi {
                         context,
                         carrierConfig,
                         subId,
-                        /* saveHttpHistory = */ false,
+                        /* saveHttpHistory= */ false,
                         DebugUtils.getBypassEapAkaResponse());
         this.mLastEntitlementConfiguration = new EntitlementConfiguration(context, subId);
+        this.mIgnoreEcsErrors = shouldIgnoreEcsErrors(context, subId);
     }
 
     @VisibleForTesting
@@ -98,19 +105,61 @@ public class ImsEntitlementApi {
         this.mNeedsImsProvisioning = needsImsProvisioning;
         this.mServiceEntitlement = serviceEntitlement;
         this.mLastEntitlementConfiguration = lastEntitlementConfiguration;
+        this.mIgnoreEcsErrors = shouldIgnoreEcsErrors(context, subId);
+    }
+
+    private boolean shouldIgnoreEcsErrors(Context context, int subId) {
+        CarrierConfigManager configManager = context.getSystemService(CarrierConfigManager.class);
+        if (configManager != null) {
+            PersistableBundle configBundle = configManager.getConfigForSubId(subId);
+            if (configBundle != null) {
+                return configBundle.getBoolean(IGNORE_ECS_ERRORS_KEY, false);
+            }
+        }
+        return false;
+    }
+
+    private EntitlementResult buildEntitledResult() {
+        EntitlementResult.Builder builder = EntitlementResult.builder(true);
+
+        builder.setVowifiStatus(
+                Ts43VowifiStatus.builder()
+                        .setEntitlementStatus(EntitlementStatus.ENABLED)
+                        .setTcStatus(Ts43VowifiStatus.TcStatus.NOT_REQUIRED)
+                        .setAddrStatus(Ts43VowifiStatus.AddrStatus.NOT_REQUIRED)
+                        .setProvStatus(Ts43VowifiStatus.ProvStatus.NOT_REQUIRED)
+                        .build());
+
+        builder.setVolteStatus(
+                Ts43VolteStatus.builder().setEntitlementStatus(EntitlementStatus.ENABLED).build());
+
+        builder.setSmsoveripStatus(
+                Ts43SmsOverIpStatus.builder()
+                        .setEntitlementStatus(EntitlementStatus.ENABLED)
+                        .build());
+
+        builder.setVonrStatus(Ts43VonrStatus.builder().build());
+
+        return builder.build();
     }
 
     /**
      * Returns WFC entitlement check result from carrier API (over network), or {@code null} on
-     * unrecoverable network issue or malformed server response. This is blocking call so should
-     * not be called on main thread.
+     * unrecoverable network issue or malformed server response. This is blocking call so should not
+     * be called on main thread.
      */
     @Nullable
     public EntitlementResult checkEntitlementStatus() {
-        Log.d(TAG, "checkEntitlementStatus subId=" + mSubId);
+        Log.d(
+                TAG,
+                "checkEntitlementStatus subId="
+                        + mSubId
+                        + ", mIgnoreEcsErrors="
+                        + mIgnoreEcsErrors);
         ServiceEntitlementRequest.Builder requestBuilder = ServiceEntitlementRequest.builder();
-        mLastEntitlementConfiguration.getToken().ifPresent(
-                token -> requestBuilder.setAuthenticationToken(token));
+        mLastEntitlementConfiguration
+                .getToken()
+                .ifPresent(token -> requestBuilder.setAuthenticationToken(token));
         FcmUtils.fetchFcmToken(mContext, mSubId);
         requestBuilder.setNotificationToken(FcmTokenStore.getToken(mContext, mSubId));
         int entitlementVersion = TelephonyUtils.getEntitlementVersion(mContext, mSubId);
@@ -125,19 +174,31 @@ public class ImsEntitlementApi {
         XmlDoc entitlementXmlDoc = null;
 
         try {
-            String rawXml = mServiceEntitlement.queryEntitlementStatus(
-                    mNeedsImsProvisioning
-                            ? ImmutableList.of(
-                            ServiceEntitlement.APP_VOWIFI,
-                            ServiceEntitlement.APP_VOLTE,
-                            ServiceEntitlement.APP_SMSOIP)
-                            : ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
-                    request);
+            String rawXml =
+                    mServiceEntitlement.queryEntitlementStatus(
+                            mNeedsImsProvisioning
+                                    ? ImmutableList.of(
+                                            ServiceEntitlement.APP_VOWIFI,
+                                            ServiceEntitlement.APP_VOLTE,
+                                            ServiceEntitlement.APP_SMSOIP)
+                                    : ImmutableList.of(ServiceEntitlement.APP_VOWIFI),
+                            request);
             entitlementXmlDoc = new XmlDoc(rawXml);
             mLastEntitlementConfiguration.update(entitlementVersion, rawXml);
             // Reset the retry count if no exception from queryEntitlementStatus()
             mRetryFullAuthenticationCount = AUTHENTICATION_RETRIES;
         } catch (ServiceEntitlementException e) {
+            if (mIgnoreEcsErrors) {
+                Log.w(
+                        TAG,
+                        "ignore_ecs_errors=true: Ignoring ServiceEntitlementException("
+                                + e.getErrorCode()
+                                + "/"
+                                + e.getHttpStatus()
+                                + ")",
+                        e);
+                return buildEntitledResult();
+            }
             if (e.getErrorCode() == ServiceEntitlementException.ERROR_HTTP_STATUS_NOT_SUCCESS) {
                 if (e.getHttpStatus() == RESPONSE_TOKEN_EXPIRED) {
                     if (mRetryFullAuthenticationCount <= 0) {
@@ -149,8 +210,8 @@ public class ImsEntitlementApi {
                     mLastEntitlementConfiguration.reset();
                     mRetryFullAuthenticationCount--;
                     return checkEntitlementStatus();
-                } else if (e.getHttpStatus() == RESPONSE_RETRY_AFTER && !TextUtils.isEmpty(
-                        e.getRetryAfter())) {
+                } else if (e.getHttpStatus() == RESPONSE_RETRY_AFTER
+                        && !TextUtils.isEmpty(e.getRetryAfter())) {
                     // For handling the case of HTTP_UNAVAILABLE(503), client would perform the
                     // retry for the delay of Retry-After.
                     Log.d(TAG, "Server asking for retry. retryAfter = " + e.getRetryAfter());
