@@ -81,6 +81,9 @@ public class ImsEntitlementApiTest {
 
     private static final int SUB_ID = 1;
     private static final int ENTITLEMENT_VERSION = 2;
+    private static final int RESPONSE_FORBIDDEN = 403;
+    private static final String DEACTIVATE_IMS_ON_403_KEY =
+            "imsserviceentitlement.deactivate_ims_on_403_bool";
     private static final String FCM_TOKEN = "FCM_TOKEN";
     private static final String KEY_DEFAULT_SERVICE_ENTITLEMENT_STATUS_BOOL =
             "imsserviceentitlement.default_service_entitlement_status_bool";
@@ -569,6 +572,90 @@ public class ImsEntitlementApiTest {
                 .isEqualTo(EntitlementStatus.INCOMPATIBLE);
         assertThat(result.getVonrStatus().roamingEntitlementStatus())
                 .isEqualTo(EntitlementStatus.INCOMPATIBLE);
+    }
+
+    @Test
+    public void checkEntitlementStatus_http403_flagTrue_deactivatesServices() throws Exception {
+        setImsProvisioningBool(false);
+        setDeactivateImsOn403Bool(true);
+        setupImsEntitlementApi(mEntitlementConfiguration);
+
+        when(mMockServiceEntitlement.queryEntitlementStatus(
+                        ArgumentMatchers.<ImmutableList<String>>any(),
+                        any(ServiceEntitlementRequest.class)))
+                .thenThrow(
+                        new ServiceEntitlementException(
+                                ERROR_HTTP_STATUS_NOT_SUCCESS, RESPONSE_FORBIDDEN, "Forbidden"));
+
+        EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
+
+        assertThat(result).isNotNull();
+        assertThat(result.getVowifiStatus().vowifiEntitled()).isFalse();
+        assertThat(result.getVolteStatus().isActive()).isFalse();
+        assertThat(result.getSmsoveripStatus().isActive()).isFalse();
+        assertThat(result.getVonrStatus().isHomeActive()).isFalse();
+        assertThat(result.getVonrStatus().isRoamingActive()).isFalse();
+        assertThat(mEntitlementConfiguration.getRawXml())
+                .isEqualTo(EntitlementConfiguration.RAW_XML_VERS_MINUS_TWO);
+    }
+
+    @Test
+    public void checkEntitlementStatus_http403_flagFalse_doesNotDeactivate() throws Exception {
+        setImsProvisioningBool(false);
+        setDeactivateImsOn403Bool(false);
+        setupImsEntitlementApi(mEntitlementConfiguration);
+
+        when(mMockServiceEntitlement.queryEntitlementStatus(
+                        ArgumentMatchers.<ImmutableList<String>>any(),
+                        any(ServiceEntitlementRequest.class)))
+                .thenThrow(
+                        new ServiceEntitlementException(
+                                ERROR_HTTP_STATUS_NOT_SUCCESS, RESPONSE_FORBIDDEN, "Forbidden"));
+
+        EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    public void checkEntitlementStatus_http403_flagNotSet_doesNotDeactivate() throws Exception {
+        setImsProvisioningBool(false);
+        initializeCarrierConfig();
+        setupImsEntitlementApi(mEntitlementConfiguration);
+
+        when(mMockServiceEntitlement.queryEntitlementStatus(
+                        ArgumentMatchers.<ImmutableList<String>>any(),
+                        any(ServiceEntitlementRequest.class)))
+                .thenThrow(
+                        new ServiceEntitlementException(
+                                ERROR_HTTP_STATUS_NOT_SUCCESS, RESPONSE_FORBIDDEN, "Forbidden"));
+
+        EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    public void checkEntitlementStatus_otherError_flagTrue_doesNotDeactivate() throws Exception {
+        setImsProvisioningBool(false);
+        setDeactivateImsOn403Bool(true);
+        setupImsEntitlementApi(mEntitlementConfiguration);
+
+        when(mMockServiceEntitlement.queryEntitlementStatus(
+                        ArgumentMatchers.<ImmutableList<String>>any(),
+                        any(ServiceEntitlementRequest.class)))
+                .thenThrow(
+                        new ServiceEntitlementException(
+                                ERROR_HTTP_STATUS_NOT_SUCCESS, 500, "Internal Server Error"));
+
+        EntitlementResult result = mImsEntitlementApi.checkEntitlementStatus();
+
+        assertThat(result).isNull();
+    }
+
+    private void setDeactivateImsOn403Bool(boolean value) {
+        initializeCarrierConfig();
+        mCarrierConfig.putBoolean(DEACTIVATE_IMS_ON_403_KEY, value);
     }
 
     private ServiceEntitlementRequest authenticationRequest(String token) {

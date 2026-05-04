@@ -61,6 +61,10 @@ public class ImsEntitlementApi {
     private static final String IGNORE_ECS_ERRORS_KEY =
             "imsserviceentitlement.ignore_ecs_errors_bool";
 
+    private static final String DEACTIVATE_IMS_ON_403_KEY =
+            "imsserviceentitlement.deactivate_ims_on_403_bool";
+
+    private static final int RESPONSE_FORBIDDEN = 403;
     private static final int RESPONSE_RETRY_AFTER = 503;
     private static final int RESPONSE_TOKEN_EXPIRED = 511;
 
@@ -71,6 +75,7 @@ public class ImsEntitlementApi {
     private final ServiceEntitlement mServiceEntitlement;
     private final EntitlementConfiguration mLastEntitlementConfiguration;
     private final boolean mIgnoreEcsErrors;
+    private final boolean mDeactivateImsOn403;
 
     private int mRetryFullAuthenticationCount = AUTHENTICATION_RETRIES;
     private boolean mNeedsImsProvisioning;
@@ -91,6 +96,7 @@ public class ImsEntitlementApi {
                         DebugUtils.getBypassEapAkaResponse());
         this.mLastEntitlementConfiguration = new EntitlementConfiguration(context, subId);
         this.mIgnoreEcsErrors = shouldIgnoreEcsErrors(context, subId);
+        this.mDeactivateImsOn403 = shouldDeactivateImsOn403(context, subId);
     }
 
     @VisibleForTesting
@@ -106,6 +112,7 @@ public class ImsEntitlementApi {
         this.mServiceEntitlement = serviceEntitlement;
         this.mLastEntitlementConfiguration = lastEntitlementConfiguration;
         this.mIgnoreEcsErrors = shouldIgnoreEcsErrors(context, subId);
+        this.mDeactivateImsOn403 = shouldDeactivateImsOn403(context, subId);
     }
 
     private boolean shouldIgnoreEcsErrors(Context context, int subId) {
@@ -139,6 +146,46 @@ public class ImsEntitlementApi {
                         .build());
 
         builder.setVonrStatus(Ts43VonrStatus.builder().build());
+        return builder.build();
+    }
+
+    private boolean shouldDeactivateImsOn403(Context context, int subId) {
+        CarrierConfigManager configManager = context.getSystemService(CarrierConfigManager.class);
+        if (configManager != null) {
+            PersistableBundle configBundle = configManager.getConfigForSubId(subId);
+            if (configBundle != null) {
+                return configBundle.getBoolean(DEACTIVATE_IMS_ON_403_KEY, false);
+            }
+        }
+        return false;
+    }
+
+    private EntitlementResult buildDeactivatedResult() {
+        EntitlementResult.Builder builder = EntitlementResult.builder(false);
+
+        builder.setVowifiStatus(
+                Ts43VowifiStatus.builder()
+                        .setEntitlementStatus(EntitlementStatus.INCOMPATIBLE)
+                        .setTcStatus(Ts43VowifiStatus.TcStatus.NOT_AVAILABLE)
+                        .setAddrStatus(Ts43VowifiStatus.AddrStatus.NOT_AVAILABLE)
+                        .setProvStatus(Ts43VowifiStatus.ProvStatus.NOT_PROVISIONED)
+                        .build());
+
+        builder.setVolteStatus(
+                Ts43VolteStatus.builder()
+                        .setEntitlementStatus(EntitlementStatus.INCOMPATIBLE)
+                        .build());
+
+        builder.setSmsoveripStatus(
+                Ts43SmsOverIpStatus.builder()
+                        .setEntitlementStatus(EntitlementStatus.INCOMPATIBLE)
+                        .build());
+
+        builder.setVonrStatus(
+                Ts43VonrStatus.builder()
+                        .setHomeEntitlementStatus(EntitlementStatus.INCOMPATIBLE)
+                        .setRoamingEntitlementStatus(EntitlementStatus.INCOMPATIBLE)
+                        .build());
 
         return builder.build();
     }
@@ -155,7 +202,9 @@ public class ImsEntitlementApi {
                 "checkEntitlementStatus subId="
                         + mSubId
                         + ", mIgnoreEcsErrors="
-                        + mIgnoreEcsErrors);
+                        + mIgnoreEcsErrors
+                        + ", mDeactivateImsOn403="
+                        + mDeactivateImsOn403);
         ServiceEntitlementRequest.Builder requestBuilder = ServiceEntitlementRequest.builder();
         mLastEntitlementConfiguration
                 .getToken()
@@ -200,7 +249,14 @@ public class ImsEntitlementApi {
                 return buildEntitledResult();
             }
             if (e.getErrorCode() == ServiceEntitlementException.ERROR_HTTP_STATUS_NOT_SUCCESS) {
-                if (e.getHttpStatus() == RESPONSE_TOKEN_EXPIRED) {
+                if (e.getHttpStatus() == RESPONSE_FORBIDDEN && mDeactivateImsOn403) {
+                    Log.w(
+                            TAG,
+                            "HTTP 403 received and deactivate_ims_on_403=true. Deactivating IMS"
+                                    + " services.");
+                    mLastEntitlementConfiguration.resetOn403();
+                    return buildDeactivatedResult();
+                } else if (e.getHttpStatus() == RESPONSE_TOKEN_EXPIRED) {
                     if (mRetryFullAuthenticationCount <= 0) {
                         Log.d(TAG, "Ran out of the retry count, stop query status.");
                         return null;

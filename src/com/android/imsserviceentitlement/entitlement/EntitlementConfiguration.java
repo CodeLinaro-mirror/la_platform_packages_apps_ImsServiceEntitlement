@@ -224,4 +224,11 @@ public class EntitlementConfiguration {
         }
         update(rawXml);
     }
+
+    /**
+     * Resets the configuration with version -2 to prevent retries on 403 errors.
+     */
+    public void resetOn403() {
+        reset(ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON);
+    }
 }
