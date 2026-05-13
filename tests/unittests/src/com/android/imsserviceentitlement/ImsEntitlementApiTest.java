@@ -596,7 +596,7 @@ public class ImsEntitlementApiTest {
         assertThat(result.getVonrStatus().isHomeActive()).isFalse();
         assertThat(result.getVonrStatus().isRoamingActive()).isFalse();
         assertThat(mEntitlementConfiguration.getRawXml())
-                .isEqualTo(EntitlementConfiguration.RAW_XML_VERS_MINUS_TWO);
+                .isEqualTo(EntitlementConfiguration.RAW_XML_VERS_MINUS_THREE);
     }
 
     @Test

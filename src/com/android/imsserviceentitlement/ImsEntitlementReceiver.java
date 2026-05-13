@@ -19,6 +19,7 @@ package com.android.imsserviceentitlement;
 import static android.telephony.TelephonyManager.SIM_STATE_LOADED;
 
 import static com.android.imsserviceentitlement.entitlement.EntitlementConfiguration.ClientBehavior.NEEDS_TO_RESET;
+import static com.android.imsserviceentitlement.entitlement.EntitlementConfiguration.ClientBehavior.NEEDS_TO_RESET_ON_403;
 import static com.android.imsserviceentitlement.entitlement.EntitlementConfiguration.ClientBehavior.VALID_DURING_VALIDITY;
 import static com.android.imsserviceentitlement.entitlement.EntitlementConfiguration.ClientBehavior.VALID_WITHOUT_DURATION;
 import static com.android.imsserviceentitlement.ts43.Ts43Constants.EntitlementVersion.ENTITLEMENT_VERSION_EIGHT;
@@ -117,7 +118,8 @@ public class ImsEntitlementReceiver extends BroadcastReceiver {
             Log.d(TAG, "Device boot up, clientBehavior = " + clientBehavior);
             if (clientBehavior == VALID_DURING_VALIDITY
                     || clientBehavior == VALID_WITHOUT_DURATION
-                    || clientBehavior == NEEDS_TO_RESET) {
+                    || clientBehavior == NEEDS_TO_RESET
+                    || clientBehavior == NEEDS_TO_RESET_ON_403) {
                 shouldQuery = true;
             } else { // NEEDS_TO_RESET_EXCEPT_VERS or NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON
                 int storedEntitlementVersion = entitlementConfiguration.getEntitlementVersion();

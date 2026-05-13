@@ -215,8 +215,11 @@ public class ImsEntitlementApi {
         requestBuilder.setEntitlementVersion(entitlementVersion + ".0");
         requestBuilder.setAcceptContentType(ServiceEntitlementRequest.ACCEPT_CONTENT_TYPE_XML);
         if (mNeedsImsProvisioning) {
-            requestBuilder.setConfigurationVersion(
-                    Integer.parseInt(mLastEntitlementConfiguration.getVersion()));
+            int version = Integer.parseInt(mLastEntitlementConfiguration.getVersion());
+            if (version < 0) {
+                version = 0;
+            }
+            requestBuilder.setConfigurationVersion(version);
         }
         ServiceEntitlementRequest request = requestBuilder.build();
 
@@ -327,7 +330,8 @@ public class ImsEntitlementApi {
         return clientBehavior == ClientBehavior.UNKNOWN_BEHAVIOR
                 || clientBehavior == ClientBehavior.NEEDS_TO_RESET
                 || clientBehavior == ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS
-                || clientBehavior == ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON;
+                || clientBehavior == ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON
+                || clientBehavior == ClientBehavior.NEEDS_TO_RESET_ON_403;
     }
 
     private CarrierConfig getCarrierConfig(Context context) {

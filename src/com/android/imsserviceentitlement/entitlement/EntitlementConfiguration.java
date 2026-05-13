@@ -62,6 +62,19 @@ public class EntitlementConfiguration {
                                 + "    <parm name=\"validity\" value=\"0\"/>"
                                 + "  </characteristic>"
                                 + "</wap-provisioningdoc>";
+    /** Default raw XML with both version and validity set to -3. */
+    @VisibleForTesting
+    public static final String RAW_XML_VERS_MINUS_THREE =
+                                "<wap-provisioningdoc version=\"1.1\">"
+                                + "  <characteristic type=\"VERS\">"
+                                + "    <parm name=\"version\" value=\"-3\"/>"
+                                + "    <parm name=\"validity\" value=\"-3\"/>"
+                                + "  </characteristic>"
+                                + "  <characteristic type=\"TOKEN\">"
+                                + "    <parm name=\"token\" value=\"\"/>"
+                                + "    <parm name=\"validity\" value=\"0\"/>"
+                                + "  </characteristic>"
+                                + "</wap-provisioningdoc>";
 
     private final EntitlementConfigurationsDataStore mConfigurationsDataStore;
     private XmlDoc mXmlDoc;
@@ -173,6 +186,8 @@ public class EntitlementConfiguration {
          * for the services just configured, until the end-user switches the setting to On.
          */
         NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON,
+        /** Entitlement data has to be reset on HTTP 403 error. */
+        NEEDS_TO_RESET_ON_403,
     }
 
     /** Returns {@link ClientBehavior} for the service to be configured. */
@@ -190,6 +205,8 @@ public class EntitlementConfiguration {
             return ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS;
         } else if (version == -2 && validity == -2) {
             return ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON;
+        } else if (version == -3 && validity == -3) {
+            return ClientBehavior.NEEDS_TO_RESET_ON_403;
         }
 
         // Should never reach.
@@ -221,14 +238,16 @@ public class EntitlementConfiguration {
             rawXml = RAW_XML_VERS_MINUS_ONE;
         } else if (clientBehavior == ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON) {
             rawXml = RAW_XML_VERS_MINUS_TWO;
+        } else if (clientBehavior == ClientBehavior.NEEDS_TO_RESET_ON_403) {
+            rawXml = RAW_XML_VERS_MINUS_THREE;
         }
         update(rawXml);
     }
 
     /**
-     * Resets the configuration with version -2 to prevent retries on 403 errors.
+     * Resets the configuration with version -3 to prevent retries on 403 errors.
      */
     public void resetOn403() {
-        reset(ClientBehavior.NEEDS_TO_RESET_EXCEPT_VERS_UNTIL_SETTING_ON);
+        reset(ClientBehavior.NEEDS_TO_RESET_ON_403);
     }
 }
