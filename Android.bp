@@ -16,11 +16,12 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-genrule {
-  name: "statslog-imsentitlement-java-gen",
-  tools: ["stats-log-api-gen"],
-  cmd: "$(location stats-log-api-gen) --java $(out) --module imsentitlement --javaPackage com.android.imsserviceentitlement --javaClass ImsServiceEntitlementStatsLog",
-  out: ["com/android/imsserviceentitlement/ImsServiceEntitlementStatsLog.java"],
+java_stats_log_library {
+    name: "statslog-imsentitlement",
+    module_name: "imsentitlement",
+    package_name: "com.android.imsserviceentitlement",
+    class_name: "ImsServiceEntitlementStatsLog",
+    sdk_version: "system_current",
 }
 
 // Library isn't proguard optimized, suitable for unit test
@@ -52,6 +53,7 @@ android_library {
         "transport-backend-cct-aar",
         "jsr330",
         "dagger2",
+        "statslog-imsentitlement",
     ],
     libs: [
         "auto_value_annotations",
@@ -60,7 +62,6 @@ android_library {
     resource_dirs: ["res"],
     srcs: [
         "src/**/*.java",
-        ":statslog-imsentitlement-java-gen",
     ],
     sdk_version: "system_current",
 }
