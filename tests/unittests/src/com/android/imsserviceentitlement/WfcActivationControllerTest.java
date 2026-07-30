@@ -228,6 +228,21 @@ public class WfcActivationControllerTest {
     }
 
     @Test
+    public void constructor_storesApplicationContext() {
+        Context mockContext = spy(ApplicationProvider.getApplicationContext());
+        Intent intent = new Intent(Intent.ACTION_MAIN);
+        intent.putExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, SUB_ID);
+
+        new WfcActivationController(
+                mockContext,
+                mMockActivationUi,
+                mMockActivationApi,
+                intent);
+
+        verify(mockContext).getApplicationContext();
+    }
+
+    @Test
     public void finishFlow_startForUpdate_showGeneralWaitingUi() {
         when(mMockActivationApi.checkEntitlementStatus())
                 .thenReturn(
