@@ -83,12 +83,12 @@ public class WfcActivationController {
             WfcActivationUi wfcActivationUi,
             ImsEntitlementApi imsEntitlementApi,
             Intent intent) {
-        this.mContext = context;
+        this.mContext = context.getApplicationContext();
         this.mStartIntent = intent;
         this.mActivationUi = wfcActivationUi;
         this.mImsEntitlementApi = imsEntitlementApi;
-        this.mTelephonyUtils = new TelephonyUtils(context, getSubId());
-        this.mImsUtils = ImsUtils.getInstance(context, getSubId());
+        this.mTelephonyUtils = new TelephonyUtils(mContext, getSubId());
+        this.mImsUtils = ImsUtils.getInstance(mContext, getSubId());
         this.mMetricsLogger = new MetricsLogger(mTelephonyUtils);
         this.mMainThreadHandler = new Handler(Looper.getMainLooper());
     }
@@ -106,7 +106,7 @@ public class WfcActivationController {
         this.mStartIntent = intent;
         this.mActivationUi = wfcActivationUi;
         this.mImsEntitlementApi = imsEntitlementApi;
-        this.mTelephonyUtils = new TelephonyUtils(context, getSubId());
+        this.mTelephonyUtils = new TelephonyUtils(mContext, getSubId());
         this.mImsUtils = imsUtils;
         this.mMetricsLogger = metricsLogger;
         this.mMainThreadHandler = handler;
